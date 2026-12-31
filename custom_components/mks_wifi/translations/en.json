@@ -31,6 +31,24 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Polling intervals",
+        "description": "Configure how frequently the printer is queried in each state.",
+        "data": {
+          "scan_interval_idle": "Idle interval (seconds)",
+          "scan_interval_printing": "Printing or paused interval (seconds)",
+          "scan_interval_offline": "Offline interval (seconds)"
+        },
+        "data_description": {
+          "scan_interval_idle": "Delay between requests when the printer is idle.",
+          "scan_interval_printing": "Delay between requests while printing or paused.",
+          "scan_interval_offline": "Delay before retrying when the printer is unreachable."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "bed_target_temperature": {

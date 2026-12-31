@@ -31,6 +31,24 @@
       }
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Intervalles d'interrogation",
+        "description": "Configurez la fréquence d'interrogation de l'imprimante selon son état.",
+        "data": {
+          "scan_interval_idle": "Intervalle au repos (secondes)",
+          "scan_interval_printing": "Intervalle en impression ou en pause (secondes)",
+          "scan_interval_offline": "Intervalle hors ligne (secondes)"
+        },
+        "data_description": {
+          "scan_interval_idle": "Délai entre les requêtes lorsque l'imprimante est au repos.",
+          "scan_interval_printing": "Délai entre les requêtes pendant une impression ou une pause.",
+          "scan_interval_offline": "Délai avant une nouvelle tentative lorsque l'imprimante est inaccessible."
+        }
+      }
+    }
+  },
   "entity": {
     "sensor": {
       "bed_target_temperature": {

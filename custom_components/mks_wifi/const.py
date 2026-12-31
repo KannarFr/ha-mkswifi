@@ -1,11 +1,19 @@
 """Constants for the MKS WIFI integration."""
 
-from datetime import timedelta
 import logging
 
 DOMAIN = "mks_wifi"
 LOGGER = logging.getLogger(__package__)
 
 DEFAULT_PORT = 8080
-# The module only accepts a few TCP clients and a slicer may hold one: poll gently.
-SCAN_INTERVAL = timedelta(seconds=30)
+
+CONF_SCAN_INTERVAL_IDLE = "scan_interval_idle"
+CONF_SCAN_INTERVAL_PRINTING = "scan_interval_printing"
+CONF_SCAN_INTERVAL_OFFLINE = "scan_interval_offline"
+
+DEFAULT_SCAN_INTERVAL_IDLE = 60
+DEFAULT_SCAN_INTERVAL_PRINTING = 30
+DEFAULT_SCAN_INTERVAL_OFFLINE = 120
+
+MIN_SCAN_INTERVAL = 10
+MAX_SCAN_INTERVAL = 600
