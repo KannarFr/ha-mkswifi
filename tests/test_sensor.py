@@ -1,5 +1,6 @@
 """Tests for the MKS WIFI sensors."""
 
+from datetime import timedelta
 from dataclasses import replace
 from unittest.mock import MagicMock
 
@@ -13,7 +14,10 @@ from pytest_homeassistant_custom_component.common import (
 )
 from syrupy.assertion import SnapshotAssertion
 
-from custom_components.mks_wifi.const import SCAN_INTERVAL
+from custom_components.mks_wifi.const import (
+    DEFAULT_SCAN_INTERVAL_OFFLINE,
+    DEFAULT_SCAN_INTERVAL_PRINTING,
+)
 from homeassistant.const import STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
@@ -86,7 +90,7 @@ async def test_missing_values(
         file_name=None,
         elapsed=None,
     )
-    freezer.tick(SCAN_INTERVAL)
+    freezer.tick(DEFAULT_SCAN_INTERVAL_PRINTING)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
 
@@ -105,16 +109,63 @@ async def test_unavailable(
     assert hass.states.get(entity_id).state == "printing"
 
     mock_mkswifi_client.get_status.side_effect = MksWifiConnectionError
-    freezer.tick(SCAN_INTERVAL)
+    freezer.tick(DEFAULT_SCAN_INTERVAL_PRINTING)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get(entity_id).state == STATE_UNAVAILABLE
+    assert init_integration.runtime_data.update_interval == timedelta(
+        seconds=DEFAULT_SCAN_INTERVAL_OFFLINE
+    )
 
     mock_mkswifi_client.get_status.side_effect = None
     mock_mkswifi_client.get_status.return_value = replace(
         STATUS, state=PrinterState.PAUSED
     )
-    freezer.tick(SCAN_INTERVAL)
+    freezer.tick(DEFAULT_SCAN_INTERVAL_OFFLINE)
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert hass.states.get(entity_id).state == "paused"
+    assert init_integration.runtime_data.update_interval == timedelta(
+        seconds=DEFAULT_SCAN_INTERVAL_PRINTING
+    )
+
+@pytest.mark.usefixtures(
+    "entity_registry_enabled_by_default", "init_integration"
+)
+@pytest.mark.parametrize(
+    ("state", "progress", "expected"),
+    [
+        (PrinterState.IDLE, 99, "0"),
+        (PrinterState.IDLE, 0, "0"),
+        (PrinterState.IDLE, None, "0"),
+        (PrinterState.PRINTING, 0, "0"),
+        (PrinterState.PRINTING, 42, "42"),
+        (PrinterState.PRINTING, 99, "99"),
+        (PrinterState.PRINTING, None, STATE_UNKNOWN),
+        (PrinterState.PAUSED, 42, "42"),
+        (PrinterState.PAUSED, None, STATE_UNKNOWN),
+        (PrinterState.UNKNOWN, 99, STATE_UNKNOWN),
+        (PrinterState.UNKNOWN, None, STATE_UNKNOWN),
+    ],
+)
+async def test_progress_by_state(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_mkswifi_client: MagicMock,
+    state: PrinterState,
+    progress: int | None,
+    expected: str,
+) -> None:
+    """Test progress is normalized according to the printer state."""
+    entity_id = "sensor.mks_wifi_192_168_1_50_progress"
+
+    mock_mkswifi_client.get_status.return_value = replace(
+        STATUS,
+        state=state,
+        progress=progress,
+    )
+
+    await mock_config_entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+
+    assert hass.states.get(entity_id).state == expected

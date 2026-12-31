@@ -84,8 +84,11 @@ SENSORS: tuple[MksWifiSensorEntityDescription, ...] = (
         native_unit_of_measurement=PERCENTAGE,
         state_class=SensorStateClass.MEASUREMENT,
         # Many firmwares (the TFT24 on a Wanhao D12, for one) always report 0.
+        # And some firmwares retain the last progress value while idle.
         entity_registry_enabled_default=False,
-        value_fn=lambda status: status.progress,
+        value_fn=lambda status: (
+            0 if status.state == PrinterState.IDLE else status.progress
+        ),
     ),
     MksWifiSensorEntityDescription(
         key="file_name",

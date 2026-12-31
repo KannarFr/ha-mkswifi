@@ -6,7 +6,15 @@ from mkswifi import MksWifiConnectionError
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.mks_wifi.const import DOMAIN
+from custom_components.mks_wifi.const import (
+    CONF_SCAN_INTERVAL_IDLE,
+    CONF_SCAN_INTERVAL_OFFLINE,
+    CONF_SCAN_INTERVAL_PRINTING,
+    DEFAULT_SCAN_INTERVAL_IDLE,
+    DEFAULT_SCAN_INTERVAL_OFFLINE,
+    DEFAULT_SCAN_INTERVAL_PRINTING,
+    DOMAIN,
+)
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
@@ -165,3 +173,54 @@ async def test_reconfigure_flow_already_configured(
     assert result["reason"] == "already_configured"
     assert mock_config_entry.data == {CONF_HOST: HOST, CONF_PORT: PORT}
     mock_mkswifi_client.get_status.assert_not_called()
+
+async def test_options_flow_defaults(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test the default polling intervals."""
+    mock_config_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(
+        mock_config_entry.entry_id
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+
+    schema = result["data_schema"].schema
+    defaults = {
+        key.schema: key.default()
+        for key in schema
+    }
+
+    assert defaults == {
+        CONF_SCAN_INTERVAL_IDLE: DEFAULT_SCAN_INTERVAL_IDLE,
+        CONF_SCAN_INTERVAL_PRINTING: DEFAULT_SCAN_INTERVAL_PRINTING,
+        CONF_SCAN_INTERVAL_OFFLINE: DEFAULT_SCAN_INTERVAL_OFFLINE,
+    }
+
+
+async def test_options_flow(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test configuring custom polling intervals."""
+    mock_config_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(
+        mock_config_entry.entry_id
+    )
+
+    options = {
+        CONF_SCAN_INTERVAL_IDLE: 90,
+        CONF_SCAN_INTERVAL_PRINTING: 15,
+        CONF_SCAN_INTERVAL_OFFLINE: 180,
+    }
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], user_input=options
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_config_entry.options == options

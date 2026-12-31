@@ -5,11 +5,23 @@ from typing import Any, override
 from mkswifi import MksWifiClient, MksWifiError
 import probatio
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
 from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.helpers import selector
 
-from .const import DEFAULT_PORT, DOMAIN, LOGGER
+from .const import (
+    DEFAULT_PORT,
+    DOMAIN,
+    LOGGER,
+    CONF_SCAN_INTERVAL_IDLE,
+    CONF_SCAN_INTERVAL_PRINTING,
+    CONF_SCAN_INTERVAL_OFFLINE,
+    DEFAULT_SCAN_INTERVAL_IDLE,
+    DEFAULT_SCAN_INTERVAL_PRINTING,
+    DEFAULT_SCAN_INTERVAL_OFFLINE,
+    MIN_SCAN_INTERVAL,
+    MAX_SCAN_INTERVAL,
+)
 
 _PORT_SELECTOR = probatio.All(
     selector.NumberSelector(
@@ -20,6 +32,16 @@ _PORT_SELECTOR = probatio.All(
     probatio.Coerce(int),
 )
 
+_INTERVAL_SELECTOR = probatio.All(
+    selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=MIN_SCAN_INTERVAL,
+            max=MAX_SCAN_INTERVAL,
+            mode=selector.NumberSelectorMode.BOX,
+        ),
+    ),
+    probatio.Coerce(int),
+)
 
 _SCHEMA = probatio.Schema(
     {
@@ -50,6 +72,11 @@ class MksWifiConfigFlow(ConfigFlow, domain=DOMAIN):
     """
 
     VERSION = 1
+
+    @staticmethod
+    @override
+    def async_get_options_flow(config_entry):
+        return MksWifiOptionsFlow()
 
     @override
     async def async_step_user(
@@ -97,4 +124,49 @@ class MksWifiConfigFlow(ConfigFlow, domain=DOMAIN):
                 _SCHEMA, user_input or entry.data
             ),
             errors=errors,
+        )
+
+class MksWifiOptionsFlow(OptionsFlow):
+    """Handle MKS WIFI polling options."""
+
+    @override
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Manage polling intervals."""
+        if user_input is not None:
+            return self.async_create_entry(
+                title="",
+                data=user_input,
+            )
+
+        schema = probatio.Schema(
+            {
+                probatio.Required(
+                    CONF_SCAN_INTERVAL_IDLE,
+                    default=self.config_entry.options.get(
+                        CONF_SCAN_INTERVAL_IDLE,
+                        DEFAULT_SCAN_INTERVAL_IDLE,
+                    ),
+                ): _INTERVAL_SELECTOR,
+                probatio.Required(
+                    CONF_SCAN_INTERVAL_PRINTING,
+                    default=self.config_entry.options.get(
+                        CONF_SCAN_INTERVAL_PRINTING,
+                        DEFAULT_SCAN_INTERVAL_PRINTING,
+                    ),
+                ): _INTERVAL_SELECTOR,
+                probatio.Required(
+                    CONF_SCAN_INTERVAL_OFFLINE,
+                    default=self.config_entry.options.get(
+                        CONF_SCAN_INTERVAL_OFFLINE,
+                        DEFAULT_SCAN_INTERVAL_OFFLINE,
+                    ),
+                ): _INTERVAL_SELECTOR,
+            }
+        )
+
+        return self.async_show_form(
+            step_id="init",
+            data_schema=schema,
         )
